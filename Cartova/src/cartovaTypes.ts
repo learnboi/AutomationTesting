@@ -1,0 +1,52 @@
+export type CartItem = {
+  id: string;
+  productId: string;
+  qty: number;
+  variant?: string;
+};
+export type Product = {
+  id: string;
+  sku: string;
+  name: string;
+  brand: string;
+  category: string;
+  price: number;
+  salePrice?: number;
+  image: string;
+  rating: number;
+  reviews: number;
+  stock: number;
+  description: string;
+  tags: string[];
+  colors?: string[];
+  sizes?: string[];
+  specs: Record<string, string>;
+  created: number;
+};
+export type Address = {
+  id: string;
+  recipient: string;
+  phone: string;
+  street: string;
+  city: string;
+  state: string;
+  postal: string;
+  country?: string;
+  landmark?: string;
+  isDefault?: boolean;
+};
+export type Order = {
+  id: string;
+  userId?: string;
+  date: string;
+  items: CartItem[];
+  total: number;
+  subtotal: number;
+  discount: number;
+  shipping: number;
+  tax: number;
+  status: string;
+  payment: string;
+  customer: { name: string; email: string; phone: string };
+  address: Address;
+};

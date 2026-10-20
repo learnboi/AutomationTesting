@@ -1,0 +1,172 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed data model
+    // ===============================================================
+    // cartovaProducts/{productId}: public catalogue product. Product writes
+    // are restricted to the designated catalogue administrator.
+    // cartovaUsers/{uid}: private profile (name, email, phone, role).
+    // cartovaUsers/{uid}/cart/{itemId}: {id, productId, qty, variant?}.
+    // cartovaUsers/{uid}/wishlist/{productId}: {productId, addedAt}.
+    // cartovaOrders/{orderId}: private order, owned by userId.
+    // Passwords are handled by Firebase Authentication and never stored here.
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidNotModified(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Bootstrap administrator used for the seeded Cartova catalogue and order
+    // operations. This is intentionally narrower than a user-controlled role.
+    function isCatalogAdmin() {
+      return isAuthenticated() &&
+        request.auth.token.email == 'contact.devchaitanya@gmail.com';
+    }
+
+    function validText(data, field, minLength, maxLength) {
+      return data[field] is string && data[field].size() >= minLength &&
+        data[field].size() <= maxLength;
+    }
+
+    function validEmail(data) {
+      return data.email is string && data.email.size() <= 254 &&
+        data.email.matches('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$');
+    }
+
+    function validCartovaUser(data) {
+      return data.keys().hasOnly(['name', 'email', 'phone', 'role']) &&
+        data.keys().hasAll(['name', 'email', 'phone', 'role']) &&
+        validText(data, 'name', 1, 100) && validEmail(data) &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+        data.role == 'shopper';
+    }
+
+    function validProduct(data) {
+      return data.keys().hasOnly([
+          'id', 'sku', 'name', 'brand', 'category', 'price', 'salePrice',
+          'image', 'rating', 'reviews', 'stock', 'description', 'tags',
+          'colors', 'sizes', 'specs', 'created'
+        ]) && data.keys().hasAll([
+          'id', 'sku', 'name', 'brand', 'category', 'price', 'image',
+          'rating', 'reviews', 'stock', 'description', 'tags', 'specs', 'created'
+        ]) &&
+        data.id is string && data.id.size() >= 2 && data.id.size() <= 40 &&
+        data.sku is string && data.sku.size() > 0 && data.sku.size() <= 40 &&
+        validText(data, 'name', 1, 160) && validText(data, 'brand', 1, 100) &&
+        validText(data, 'category', 1, 80) && data.price is number &&
+        data.price >= 0 && data.price <= 10000000 &&
+        (!('salePrice' in data) || (data.salePrice is number && data.salePrice >= 0 && data.salePrice <= data.price)) &&
+        data.image is string && data.image.size() > 0 && data.image.size() <= 2000 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.reviews is number && data.reviews >= 0 && data.reviews <= 100000000 &&
+        data.stock is number && data.stock >= 0 && data.stock <= 1000000 &&
+        validText(data, 'description', 1, 1000) && data.tags is list && data.tags.size() <= 10 &&
+        data.specs is map && data.specs.keys().size() <= 20 &&
+        data.created is number && data.created >= 0;
+    }
+
+    function validCartItem(data, itemId) {
+      return data.keys().hasOnly(['id', 'productId', 'qty', 'variant']) &&
+        data.keys().hasAll(['id', 'productId', 'qty']) && data.id == itemId &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 160 &&
+        data.productId is string && data.productId.size() > 0 && data.productId.size() <= 80 &&
+        data.qty is number && data.qty >= 1 && data.qty <= 100 &&
+        (!('variant' in data) || (data.variant is string && data.variant.size() <= 80));
+    }
+
+    function validWishlistItem(data, productId) {
+      return data.keys().hasOnly(['productId', 'addedAt']) &&
+        data.keys().hasAll(['productId', 'addedAt']) && data.productId == productId &&
+        data.productId is string && data.productId.size() > 0 && data.productId.size() <= 80 &&
+        data.addedAt is number && data.addedAt >= 0;
+    }
+
+    function validOrder(data, ownerId) {
+      return data.keys().hasOnly([
+          'id', 'userId', 'date', 'items', 'total', 'subtotal', 'discount',
+          'shipping', 'tax', 'status', 'payment', 'customer', 'address'
+        ]) && data.keys().hasAll([
+          'id', 'userId', 'date', 'items', 'total', 'subtotal', 'discount',
+          'shipping', 'tax', 'status', 'payment', 'customer', 'address'
+        ]) && data.id is string && data.id.size() > 0 && data.id.size() <= 80 &&
+        data.userId == ownerId && data.date is string && data.date.size() <= 40 &&
+        data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
+        data.total is number && data.total >= 0 && data.total <= 100000000 &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000 &&
+        data.discount is number && data.discount >= 0 && data.discount <= 100000000 &&
+        data.shipping is number && data.shipping >= 0 && data.shipping <= 100000000 &&
+        data.tax is number && data.tax >= 0 && data.tax <= 100000000 &&
+        data.status in ['Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'] &&
+        data.payment in ['Cash on Delivery', 'UPI', 'Card'] &&
+        data.customer is map && data.customer.keys().hasOnly(['name', 'email', 'phone']) &&
+        data.customer.keys().hasAll(['name', 'email', 'phone']) &&
+        validText(data.customer, 'name', 1, 100) && validEmail(data.customer) &&
+        data.customer.phone is string && data.customer.phone.size() >= 7 && data.customer.phone.size() <= 20 &&
+        data.address is map && data.address.keys().hasOnly(['id', 'recipient', 'phone', 'street', 'city', 'state', 'postal', 'country', 'landmark', 'isDefault']) &&
+        data.address.keys().hasAll(['id', 'recipient', 'phone', 'street', 'city', 'state', 'postal']) &&
+        validText(data.address, 'recipient', 1, 100) && data.address.phone is string && data.address.phone.size() >= 7 && data.address.phone.size() <= 20 &&
+        validText(data.address, 'street', 1, 250) && validText(data.address, 'city', 1, 80) &&
+        validText(data.address, 'state', 1, 80) && data.address.postal is string && data.address.postal.size() >= 4 && data.address.postal.size() <= 12 &&
+        (!('country' in data.address) || (data.address.country is string && data.address.country.size() == 2)) &&
+        (!('landmark' in data.address) || (data.address.landmark is string && data.address.landmark.size() <= 160)) &&
+        (!('isDefault' in data.address) || data.address.isDefault is bool);
+    }
+
+    // The storefront is intentionally public so visitors can browse before
+    // creating an account.
+    match /cartovaProducts/{productId} {
+      allow read: if true;
+      allow create: if isCatalogAdmin() && request.resource.data.id == productId && validProduct(request.resource.data);
+      allow update: if isCatalogAdmin() && request.resource.data.id == productId && validProduct(request.resource.data);
+      allow delete: if isCatalogAdmin();
+    }
+
+    match /cartovaUsers/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && uidUnchanged(userId) && validCartovaUser(request.resource.data);
+      allow update: if isOwner(userId) && uidNotModified(userId) && validCartovaUser(request.resource.data) &&
+        request.resource.data.email == resource.data.email && request.resource.data.role == resource.data.role;
+      allow delete: if isOwner(userId);
+
+      match /cart/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && validCartItem(request.resource.data, itemId);
+        allow update: if isOwner(userId) && validCartItem(request.resource.data, itemId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /wishlist/{productId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && validWishlistItem(request.resource.data, productId);
+        allow update: if isOwner(userId) && validWishlistItem(request.resource.data, productId);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /cartovaOrders/{orderId} {
+      allow get: if isCatalogAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow list: if isCatalogAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && validOrder(request.resource.data, request.auth.uid) && request.resource.data.id == orderId;
+      allow update: if isCatalogAdmin() && validOrder(request.resource.data, resource.data.userId) &&
+        request.resource.data.id == resource.data.id && request.resource.data.userId == resource.data.userId;
+      allow delete: if isCatalogAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

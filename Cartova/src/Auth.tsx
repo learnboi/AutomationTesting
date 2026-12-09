@@ -12,7 +12,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { auth, db } from "./firebase";
+import { auth, db, firebaseConfigured } from "./firebase";
 import { countryOptions } from "./formOptions";
 
 type AuthProps = {
@@ -102,6 +102,10 @@ export default function Auth({
         setError("Please accept the terms to continue.");
         return;
       }
+    }
+    if (!firebaseConfigured) {
+      setError("Sign-in is temporarily unavailable. Please try again later.");
+      return;
     }
     setBusy(true);
     try {

@@ -50,7 +50,7 @@ import {
 import Auth from "./Auth";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
-import { auth, db } from "./firebase";
+import { auth, db, firebaseConfigured } from "./firebase";
 import type { Address, CartItem, Order, Product } from "./cartovaTypes";
 import { countryOptions, indiaStates } from "./formOptions";
 import {
@@ -284,6 +284,10 @@ export default function App() {
     return () => window.removeEventListener("popstate", f);
   }, []);
   useEffect(() => {
+    if (!firebaseConfigured) {
+      console.error("Cartova Firebase configuration is missing.");
+      return;
+    }
     const stop = onAuthStateChanged(auth, (user) => {
       setCurrentUserId(user?.uid || null);
       if (!user) {

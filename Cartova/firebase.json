@@ -3,7 +3,8 @@
     "authorizedDomains": [
       "localhost",
       "127.0.0.1",
-      "cartova.trytestme.online"
+      "cartova.trytestme.online",
+      "cartova.trytest.online"
     ],
     "providers": {
       "emailPassword": true

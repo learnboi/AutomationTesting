@@ -4,7 +4,7 @@ Cartova now uses Firebase Authentication for account registration, sign-in, sign
 
 1. Create or open a Firebase project.
 2. In **Authentication → Sign-in method**, enable **Email/Password**.
-3. Add the web app's authorized domains under **Authentication → Settings → Authorized domains**. Include `localhost` for local development and `cartova.trytestme.online` for the deployed app.
+3. Add the web app's authorized domains under **Authentication → Settings → Authorized domains**. Include `localhost` for local development and `cartova.trytest.online` for the deployed app. Keep `cartova.trytestme.online` only if the old hostname should remain active.
 4. Copy the Firebase web app configuration into a local `.env` file using `.env.example` as the template.
 5. Add the same `VITE_FIREBASE_*` values to the deployment environment, then rebuild and redeploy.
 

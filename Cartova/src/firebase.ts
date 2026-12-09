@@ -29,5 +29,5 @@ export const auth = firebaseApp
   ? getAuth(firebaseApp)
   : (null as unknown as Auth);
 export const db = firebaseApp
-  ? getFirestore(firebaseApp)
+  ? getFirestore(firebaseApp, "trytestme-platform")
   : (null as unknown as Firestore);

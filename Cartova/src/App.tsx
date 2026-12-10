@@ -472,6 +472,9 @@ export default function App() {
       }).catch(() => notify("Could not save your profile online.", "error"));
   };
   const saveCloudOrder = async (order: Order) => {
+    if (!auth.currentUser?.uid || auth.currentUser.uid !== order.userId) {
+      throw new Error("Authentication is required to place an order.");
+    }
     await saveOrder(order);
     setOrders((previous) =>
       previous.some((item) => item.id === order.id)
@@ -493,7 +496,7 @@ export default function App() {
     go(category ? `/shop?category=${encodeURIComponent(q)}` : "/shop");
   };
   const requireAuth = () => {
-    if (currentUserId) return true;
+    if (currentUserId && auth.currentUser?.uid === currentUserId) return true;
     notify("Please sign in before continuing to checkout.", "error");
     go("/login");
     return false;
@@ -1976,7 +1979,7 @@ function Checkout({
   };
   const place = async () => {
     setError("");
-    if (!currentUser?.id) {
+    if (!currentUser?.id || auth.currentUser?.uid !== currentUser.id) {
       setError(
         "Please sign in before placing an order so we can save it securely.",
       );

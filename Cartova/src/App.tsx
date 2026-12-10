@@ -255,6 +255,7 @@ export default function App() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [wishlist, setWishlist] = useState<string[]>([]);
   const [path, setPath] = useState(normalizePath(window.location.pathname));
   const [toast, setToast] = useState<{
@@ -286,6 +287,7 @@ export default function App() {
   useEffect(() => {
     if (!firebaseConfigured) {
       console.error("Cartova Firebase configuration is missing.");
+      setAuthReady(true);
       return;
     }
     const stop = onAuthStateChanged(auth, (user) => {
@@ -293,6 +295,7 @@ export default function App() {
       if (!user) {
         localStorage.removeItem("cartova_session");
         setUsers([]);
+        setAuthReady(true);
         return;
       }
       localStorage.setItem("cartova_session", user.uid);
@@ -332,7 +335,8 @@ export default function App() {
               reviews: {},
             },
           ]),
-        );
+        )
+        .finally(() => setAuthReady(true));
     });
     return stop;
   }, []);
@@ -488,6 +492,12 @@ export default function App() {
     setSearch(category ? "" : q);
     go(category ? `/shop?category=${encodeURIComponent(q)}` : "/shop");
   };
+  const requireAuth = () => {
+    if (currentUserId) return true;
+    notify("Please sign in before continuing to checkout.", "error");
+    go("/login");
+    return false;
+  };
   return (
     <div className="app">
       {announcementVisible && (
@@ -559,6 +569,7 @@ export default function App() {
             toggleWish={toggleWish}
             wishlist={wishlist}
             currentUser={currentUser}
+            requireAuth={requireAuth}
             saveUser={saveUser}
             notify={notify}
           />
@@ -571,23 +582,31 @@ export default function App() {
             removeCart={removeCart}
             go={go}
             goShop={goShop}
+            requireAuth={requireAuth}
             notify={notify}
           />
         )}
-        {(path === "/checkout" || path.startsWith("/confirmation/")) && (
-          <Checkout
-            cart={cart}
-            products={products}
-            currentUser={currentUser}
-            users={users}
-            saveUser={saveUser}
-            setCart={clearCart}
-            orders={orders}
-            saveOrder={saveCloudOrder}
-            go={go}
-            notify={notify}
-          />
-        )}
+        {(path === "/checkout" || path.startsWith("/confirmation/")) &&
+          (authReady ? (
+            currentUser ? (
+              <Checkout
+                cart={cart}
+                products={products}
+                currentUser={currentUser}
+                users={users}
+                saveUser={saveUser}
+                setCart={clearCart}
+                orders={orders}
+                saveOrder={saveCloudOrder}
+                go={go}
+                notify={notify}
+              />
+            ) : (
+              <AuthRequired go={go} />
+            )
+          ) : (
+            <AuthLoading />
+          ))}
         {path === "/login" && (
           <Auth
             mode="login"
@@ -1338,6 +1357,7 @@ function ProductPage({
   toggleWish,
   wishlist,
   currentUser,
+  requireAuth,
   saveUser,
   notify,
 }: {
@@ -1348,6 +1368,7 @@ function ProductPage({
   toggleWish: (id: string) => void;
   wishlist: string[];
   currentUser?: User;
+  requireAuth: () => boolean;
   saveUser: (u: User) => void;
   notify: (t: string, k?: "success" | "error") => void;
 }) {
@@ -1506,6 +1527,7 @@ function ProductPage({
               variant="soft"
               disabled={!p.stock}
               onClick={() => {
+                if (!requireAuth()) return;
                 addToCart(p.id, qty, variant);
                 go("/checkout");
               }}
@@ -1630,6 +1652,7 @@ function Cart({
   removeCart,
   go,
   goShop,
+  requireAuth,
   notify,
 }: {
   cart: CartItem[];
@@ -1638,6 +1661,7 @@ function Cart({
   removeCart: (id: string) => void;
   go: (s: string) => void;
   goShop: (s?: string) => void;
+  requireAuth: () => boolean;
   notify: (t: string, k?: "success" | "error") => void;
 }) {
   const [coupon, setCoupon] = useState("");
@@ -1826,7 +1850,9 @@ function Cart({
           <Button
             className="full"
             disabled={!lines.length}
-            onClick={() => go("/checkout")}
+            onClick={() => {
+              if (requireAuth()) go("/checkout");
+            }}
           >
             Proceed to checkout <ArrowRight size={17} />
           </Button>
@@ -1835,6 +1861,26 @@ function Cart({
           </div>
         </aside>
       </div>
+    </section>
+  );
+}
+
+function AuthLoading() {
+  return (
+    <section className="section empty-page">
+      <span className="empty-icon"><UserRound /></span>
+      <h1>Checking your sign-in…</h1>
+    </section>
+  );
+}
+
+function AuthRequired({ go }: { go: (s: string) => void }) {
+  return (
+    <section className="section empty-page">
+      <span className="empty-icon"><UserRound /></span>
+      <h1>Sign in to complete your purchase.</h1>
+      <p>Your cart will be ready when you return.</p>
+      <Button onClick={() => go("/login")}>Sign in to continue <ArrowRight size={16} /></Button>
     </section>
   );
 }
